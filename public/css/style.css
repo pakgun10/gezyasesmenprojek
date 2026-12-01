@@ -316,4 +316,10 @@ details.box summary { cursor: pointer; font-weight: 700; color: var(--navy); }
   table.data-lengkap th.num, table.data-lengkap td.num { width: 13%; }
   table.data-lengkap th:last-child, table.data-lengkap td:last-child { width: 12%; }
   .foto-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  /* Laporan per kelompok: satu kartu = satu halaman (versi Lengkap).
+     Kartu pertama ikut halaman judul; kartu berikutnya mulai di halaman
+     baru; kartu diusahakan tidak terbelah. Versi Ringkas (satu tabel
+     untuk semua murid) tidak memakai .card-kelompok, jadi tidak berubah. */
+  #hasil-area .card-kelompok { break-inside: avoid; }
+  #hasil-area .card-kelompok ~ .card-kelompok { break-before: page; }
 }

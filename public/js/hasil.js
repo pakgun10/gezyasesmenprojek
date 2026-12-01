@@ -173,7 +173,7 @@
               '<span class="cap">' + esc(cap) + "</span></a>";
           }).join("") + "</div></div>"
         : "";
-      return '<div class="card">' +
+      return '<div class="card card-kelompok">' +
         "<h3>" + (kel.peringkat != null ? "🏆 #" + kel.peringkat + " — " : "") + esc(kel.nama_kelompok) +
         ' <span class="badge ' + (kel.nilai_akhir != null ? "badge-green" : "badge-gold") + '">Nilai Akhir: ' +
         (kel.nilai_akhir != null ? esc(kel.nilai_akhir) : "Belum dinilai") + "</span></h3>" +
