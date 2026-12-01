@@ -54,6 +54,8 @@ describe("hasil asesmen", () => {
   let kp1: number;
   let kp2: number;
   let ks1: number;
+  let fotoProjek: string;
+  let fotoSenam: string;
   let katProjek: any[];
   let katSenam: any[];
 
@@ -143,6 +145,23 @@ describe("hasil asesmen", () => {
     });
     expect(r3.status).toBe(200);
     await nilai(juriCookies.HA1, "/api/senam/juri/nilai", ks1, katSenam, 0);
+
+    // Satu foto projek (HA1, kp1) + satu foto senam (HA1, ks1) untuk galeri.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const upFoto = async (url: string, cookie: string, kelompok_id: number, caption: string) => {
+      const fd = new FormData();
+      fd.set("kelompok_id", String(kelompok_id));
+      fd.set("caption", caption);
+      fd.set("foto", new File([png], "foto.png", { type: "image/png" }));
+      const r = await app.request(url, { method: "POST", headers: { cookie }, body: fd });
+      expect(r.status).toBe(200);
+      return (await r.json()).filename as string;
+    };
+    fotoProjek = await upFoto("/api/juri/foto", juriCookies.HA1, kp1, "Es nanas");
+    fotoSenam = await upFoto("/api/senam/juri/foto", juriCookies.HA1, ks1, "Formasi awal");
   });
 
   test("tanpa login -> 401; modul salah -> 400; kelas tak dikenal -> 404", async () => {
@@ -178,6 +197,32 @@ describe("hasil asesmen", () => {
     expect(g2.peringkat).toBeNull();
     expect(g2.deskripsi).toBe("Belum dinilai");
     expect(g2.anggota[0].nis).toBe("");
+  });
+
+  test("galeri foto: payload membawa daftar foto; tersaji di rute modulnya, tidak bocor ke modul lain", async () => {
+    const h = await (await app.request(`/api/hasil-asesmen?modul=projek&kelas_id=${k81}`, { headers: { cookie: admin } })).json();
+    const g1 = h.kelompok.find((k: any) => k.id === kp1);
+    expect(g1.jml_foto).toBe(1);
+    expect(g1.foto.length).toBe(1);
+    expect(g1.foto[0].filename).toBe(fotoProjek);
+    expect(g1.foto[0].caption).toBe("Es nanas");
+    expect(g1.foto[0].juri_kode).toBe("HA1");
+    // Tersaji sebagai admin lewat rute projek.
+    const rp = await app.request(`/api/uploads/${fotoProjek}`, { headers: { cookie: admin } });
+    expect(rp.status).toBe(200);
+    expect(rp.headers.get("content-type")).toContain("image/png");
+    // Foto projek TIDAK tersaji lewat rute senam.
+    expect((await app.request(`/api/senam/uploads/${fotoProjek}`, { headers: { cookie: admin } })).status).toBe(404);
+
+    const s = await (await app.request(`/api/hasil-asesmen?modul=senam&kelas_id=${k71}`, { headers: { cookie: admin } })).json();
+    const g = s.kelompok.find((k: any) => k.id === ks1);
+    expect(g.jml_foto).toBe(1);
+    expect(g.foto[0].filename).toBe(fotoSenam);
+    expect(g.foto[0].caption).toBe("Formasi awal");
+    const rs = await app.request(`/api/senam/uploads/${fotoSenam}`, { headers: { cookie: admin } });
+    expect(rs.status).toBe(200);
+    // Foto senam TIDAK tersaji lewat rute projek.
+    expect((await app.request(`/api/uploads/${fotoSenam}`, { headers: { cookie: admin } })).status).toBe(404);
   });
 
   test("kelas tanpa kelompok -> daftar kosong; senam memakai judul penampilan", async () => {

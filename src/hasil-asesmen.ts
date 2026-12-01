@@ -7,7 +7,8 @@ import { logAktivitas, aktorAdmin } from "./log";
 // Menu Hasil Asesmen (admin) — halaman tersendiri (hasil.html), bukan panel
 // di admin.html. Dua versi dari satu payload yang sama:
 //   - lengkap: kartu per kelompok (anggota + NIS, produk/cabang atau judul
-//     penampilan, matriks penilai x kategori, rata-rata, deskripsi)
+//     penampilan, matriks penilai x kategori, rata-rata, deskripsi, galeri
+//     foto kelompok di bawah Deskripsi)
 //   - ringkas: satu baris per murid (No, Nama, NIS, Kelas, Nilai Akhir,
 //     Deskripsi) — nilai adalah nilai kelompoknya, karena nilai di sistem
 //     ini per kelompok, bukan per murid.
@@ -109,7 +110,25 @@ function hitungHasilAsesmen(modul: Modul, kelasId: number) {
          WHERE s.kelompok_id = ? ORDER BY s.urutan, s.id`
       )
       .all(kel.id) as { nama: string; nis: string }[];
-    const jmlFoto = (db.query(`SELECT COUNT(*) n FROM ${t.foto} WHERE kelompok_id = ?`).get(kel.id) as { n: number }).n;
+    // Daftar foto kelompok ini (dipakai galeri di kartu versi Lengkap).
+    // Rute sajinya berbeda per modul — /api/uploads (projek) vs
+    // /api/senam/uploads (senam) — masing-masing membaca tabelnya sendiri,
+    // jadi foto senam tidak bisa tertukar dengan foto projek.
+    const foto = db
+      .query(
+        `SELECT f.id, f.filename, f.caption, f.uploaded_at,
+                j.kode AS juri_kode, j.nama AS juri_nama
+         FROM ${t.foto} f JOIN juri j ON j.id = f.juri_id
+         WHERE f.kelompok_id = ? ORDER BY f.uploaded_at, f.id`
+      )
+      .all(kel.id) as {
+      id: number;
+      filename: string;
+      caption: string;
+      uploaded_at: string;
+      juri_kode: string;
+      juri_nama: string;
+    }[];
 
     // Semua nilai kelompok ini, beserta identitas penilai & kriterianya.
     const rows = db
@@ -192,7 +211,8 @@ function hitungHasilAsesmen(modul: Modul, kelasId: number) {
       ...kel,
       anggota,
       jml_anggota: anggota.length,
-      jml_foto: jmlFoto,
+      foto,
+      jml_foto: foto.length,
       penilai,
       jml_penilai: penilai.length,
       jml_penilai_lengkap: lengkap.length,

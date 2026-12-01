@@ -159,6 +159,20 @@
           return '<td><b>' + (v != null ? esc(v) : "—") + "</b></td>";
         }).join("") +
         '<td class="num"><b>' + (kel.nilai_akhir != null ? esc(kel.nilai_akhir) : "—") + "</b></td><td></td></tr>";
+      // Galeri foto kelompok di bawah Deskripsi. Rute sajinya berbeda per
+      // modul (projek: /api/uploads, senam: /api/senam/uploads), masing-
+      // masing membaca tabel fotonya sendiri; klik foto membuka ukuran penuh.
+      var fotoBase = d.modul === "projek" ? "/api/uploads/" : "/api/senam/uploads/";
+      var galeri = (kel.foto && kel.foto.length)
+        ? '<div style="margin-top:12px"><b class="small">📷 Foto kelompok (' + kel.foto.length + ")</b>" +
+          '<div class="foto-grid">' + kel.foto.map(function (f) {
+            var src = fotoBase + encodeURIComponent(f.filename);
+            var cap = f.caption ? f.caption : ("Foto oleh " + (f.juri_kode || "penilai"));
+            return '<a class="foto-item" href="' + esc(src) + '" target="_blank" rel="noopener">' +
+              '<img src="' + esc(src) + '" alt="' + esc("Foto " + kel.nama_kelompok) + '" loading="lazy">' +
+              '<span class="cap">' + esc(cap) + "</span></a>";
+          }).join("") + "</div></div>"
+        : "";
       return '<div class="card">' +
         "<h3>" + (kel.peringkat != null ? "🏆 #" + kel.peringkat + " — " : "") + esc(kel.nama_kelompok) +
         ' <span class="badge ' + (kel.nilai_akhir != null ? "badge-green" : "badge-gold") + '">Nilai Akhir: ' +
@@ -167,6 +181,7 @@
         " • Penilai lengkap: " + kel.jml_penilai_lengkap + "/" + kel.jml_penilai + " • Foto: " + kel.jml_foto + "</p>" +
         '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + rata + "</tbody></table></div>" +
         '<p class="small" style="margin-top:10px"><b>Deskripsi:</b> ' + esc(kel.deskripsi) + "</p>" +
+        galeri +
         "</div>";
     }).join("");
   }
