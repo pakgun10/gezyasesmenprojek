@@ -179,7 +179,7 @@
         (kel.nilai_akhir != null ? esc(kel.nilai_akhir) : "Belum dinilai") + "</span></h3>" +
         '<p class="muted small">' + infoProduk + " • Anggota (" + kel.anggota.length + "): " + anggota +
         " • Penilai lengkap: " + kel.jml_penilai_lengkap + "/" + kel.jml_penilai + " • Foto: " + kel.jml_foto + "</p>" +
-        '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + rata + "</tbody></table></div>" +
+        '<div class="table-wrap"><table class="data data-lengkap"><thead>' + head + "</thead><tbody>" + rows + rata + "</tbody></table></div>" +
         '<p class="small" style="margin-top:10px"><b>Deskripsi:</b> ' + esc(kel.deskripsi) + "</p>" +
         galeri +
         "</div>";
@@ -202,7 +202,7 @@
       });
     });
     if (!rows.length) return '<div class="card"><p class="muted">Belum ada murid di kelompok kelas ini.</p></div>';
-    return '<div class="card"><div class="table-wrap"><table class="data"><thead><tr>' +
+    return '<div class="card"><div class="table-wrap"><table class="data data-ringkas"><thead><tr>' +
       "<th>No</th><th>Nama</th><th>NIS</th><th>Kelas</th><th class=\"num\">Nilai Akhir</th><th>Deskripsi</th>" +
       "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>" +
       (adaBintang

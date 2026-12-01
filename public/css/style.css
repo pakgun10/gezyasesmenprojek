@@ -298,5 +298,22 @@ details.box summary { cursor: pointer; font-weight: 700; color: var(--navy); }
   #print-area { display: block !important; }
   body { background: #fff; }
   body::before { display: none; }
-  @page { margin: 18mm 15mm; }
+  /* Hasil asesmen: isi penuh lebar kertas, tabel tidak terpotong.
+     Penyebab lama: .table-wrap overflow-x:auto memotong isi saat print
+     (bukan mengecilkannya), judul kolom white-space:nowrap memaksa tabel
+     melebar, dan margin @page 18mm/15mm memakan lebar kertas. */
+  @page { size: A4; margin: 10mm; }
+  .wrap { max-width: none; padding: 0; }
+  main.wrap { padding-top: 0; padding-bottom: 0; }
+  .card { box-shadow: none; }
+  .table-wrap { overflow: visible; }
+  table.data { table-layout: fixed; width: 100%; font-size: 0.8rem; }
+  table.data th, table.data td { padding: 6px; white-space: normal; overflow-wrap: break-word; }
+  table.data th { position: static; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Tabel Lengkap (7 kolom): Penilai paling lebar, Nilai Penilai &
+     Status paling sempit, 4 kategori berbagi sisanya. */
+  table.data-lengkap th:first-child, table.data-lengkap td:first-child { width: 22%; }
+  table.data-lengkap th.num, table.data-lengkap td.num { width: 13%; }
+  table.data-lengkap th:last-child, table.data-lengkap td:last-child { width: 12%; }
+  .foto-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
 }
