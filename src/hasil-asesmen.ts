@@ -442,7 +442,7 @@ sec("get", "/hasil-asesmen/export.csv", (c) => {
 // jadi urut kelas lalu nama); Nilai Akhir angka murni tanpa *; kolom
 // Kriteria di antara Nilai Akhir dan Deskripsi (Belum Berkembang 0–69,
 // Berkembang 70–79, Cakap 80–89, Mahir 90–100, "Belum dinilai" bila
-// belum ada penilai lengkap), bertanda * bila penilai lengkap < 4.
+// belum ada penilai lengkap). Tidak ada tanda * di berkas ini.
 // Khusus admin (requireAuth), seperti semua endpoint menu ini.
 
 // Tingkat capaian dari Nilai Akhir (dipakai kolom Kriteria di sheet
@@ -475,18 +475,15 @@ sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
     kriteria: string;
     deskripsi: string;
   }[] = [];
-  let adaBintang = false;
   for (const { h } of hasilList) {
     for (const kel of h.kelompok) {
-      const bintang = kel.nilai_akhir != null && kel.jml_penilai_lengkap < 4;
-      if (bintang) adaBintang = true;
       for (const a of kel.anggota) {
         ringkasData.push({
           kelas: h.kelas.nama,
           nama: a.nama,
           nis: a.nis,
           nilai: kel.nilai_akhir ?? "",
-          kriteria: kriteriaNilai(kel.nilai_akhir) + (bintang ? " *" : ""),
+          kriteria: kriteriaNilai(kel.nilai_akhir),
           deskripsi: kel.deskripsi,
         });
       }
@@ -504,12 +501,6 @@ sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
     r.kriteria,
     r.deskripsi,
   ]);
-  if (adaBintang) {
-    ringkasRows.push([]);
-    ringkasRows.push([
-      "* Kriteria bertanda * = kelompok dinilai oleh kurang dari 4 penilai lengkap (4/4 kategori).",
-    ]);
-  }
 
   const lengkapHeader = [
     "Peringkat",

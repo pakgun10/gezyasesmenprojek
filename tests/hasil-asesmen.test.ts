@@ -299,13 +299,15 @@ describe("hasil asesmen", () => {
     expect(teks8).toContain("Dodol Nanas");
     expect(teks8).toContain("Nilai Akhir");
     expect(teks8).toContain("Kriteria");
-    // Nilai Akhir angka murni (sel <v>90</v>), tanpa *; tanda * pindah ke
-    // kolom Kriteria: kp1 nilai 90 -> "Mahir *", kp3 nilai 84 -> "Cakap *".
+    // Nilai Akhir angka murni (sel <v>90</v>); Kriteria tanpa * juga:
+    // kp1 nilai 90 -> "Mahir", kp3 nilai 84 -> "Cakap".
     expect(teks8).toContain("<v>90</v>");
+    expect(teks8).toContain("Mahir");
+    expect(teks8).toContain("Cakap");
     expect(teks8).not.toContain("90 *");
-    expect(teks8).toContain("Mahir *");
-    expect(teks8).toContain("Cakap *");
-    expect(teks8).toContain("Kriteria bertanda *");
+    expect(teks8).not.toContain("Mahir *");
+    expect(teks8).not.toContain("Cakap *");
+    expect(teks8).not.toContain("Kriteria bertanda");
     // Urutan seperti Daftar Murid (kelas, nama): Agus (kp3) sebelum Andi
     // (kp1), dan Dedi (kp3) sesudah Citra (kp2) — bukan urutan kelompok.
     expect(teks8.indexOf("Agus")).toBeGreaterThan(-1);
