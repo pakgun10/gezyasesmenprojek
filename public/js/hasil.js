@@ -226,6 +226,29 @@
       URL.revokeObjectURL(a.href);
     } catch (e) { handleErr(e); }
   });
+
+  // ---------- Excel per jenjang (tanpa perlu pilih kelas dulu) ----------
+  document.querySelectorAll("[data-jenjang]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      var jenjang = b.getAttribute("data-jenjang");
+      try {
+        var r = await fetch("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=" + jenjang, { credentials: "same-origin" });
+        if (r.status === 401) { tampilButuhLogin(); showAlert("Sesi berakhir. Silakan login lagi lewat halaman admin."); return; }
+        if (!r.ok) {
+          var d = {};
+          try { d = await r.json(); } catch (e) {}
+          throw new Error(d.error || ("Gagal mengunduh Excel (HTTP " + r.status + ")"));
+        }
+        var blob = await r.blob();
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "hasil-asesmen-kelas-" + jenjang + ".xlsx";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      } catch (e) { handleErr(e); }
+    });
+  });
+
   $("btn-cetak").addEventListener("click", function () {
     if (!state.data) return;
     window.print();

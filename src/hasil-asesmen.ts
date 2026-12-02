@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { getDb } from "./db";
 import { requireAuth, clientIp } from "./auth";
 import { logAktivitas, aktorAdmin } from "./log";
+import { buildXlsx } from "./xlsx";
 
 // ===========================================================================
 // Menu Hasil Asesmen (admin) — halaman tersendiri (hasil.html), bukan panel
@@ -21,7 +22,13 @@ import { logAktivitas, aktorAdmin } from "./log";
 //   - Deskripsi: per kategori, dari kriteria yang dipilih para penilai
 //     lengkap, ambil yang tertinggi (skor tersimpan tertinggi; seri ->
 //     paling sering dipilih; masih seri -> skor_min tertinggi), lalu
-//     gabung "NamaKategori: NamaKriteria" untuk keempat kategori.
+//     rangkai menjadi SATU KALIMAT yang humanis: satu fragmen per
+//     kategori (ditentukan kode kategori + tingkatnya, bukan nama
+//     kriteria — nama kriteria bisa diubah admin), digabung ", " dan
+//     "dan" sebelum fragmen terakhir. Contoh tingkat atas (projek):
+//     "Sangat kreatif, memiliki penalaran kritis yang tinggi, sangat
+//     kompak saat membuat, dan kualitas produk yang dihasilkan sangat
+//     baik". Tanpa penilai lengkap -> "Belum dinilai".
 //   - Peringkat memakai pola Hasil lama: nilai sama = peringkat sama
 //     (1, 2, 2, 4), kelompok tanpa nilai di akhir tanpa peringkat.
 // Panel Hasil lama (/api/hasil, /api/senam/hasil) tidak disentuh.
@@ -72,6 +79,76 @@ const MODUL: Record<
 };
 
 const bulat1 = (v: number) => Math.round(v * 10) / 10;
+
+// ---------------------------------------------------------------------------
+// Fragmen kalimat Deskripsi yang humanis.
+//
+// Satu fragmen per kategori, empat tingkat (0 = atas, 1, 2, 3 = bawah).
+// Tingkat diambil dari skor tertinggi kriteria terpilih — rentang skor
+// rubrik adalah 90+/78+/65+/sisanya — BUKAN dari nama kriteria, karena
+// nama kriteria bisa diubah admin. Kunci memuat modul karena kode
+// "kolaborasi" dipakai projek ("Kolaborasi (saat membuat)") dan senam
+// ("Kolaborasi & Kerja Sama Tim") dengan makna berbeda. Kategori tak
+// dikenal -> nama kriterianya apa adanya (fallback).
+// ---------------------------------------------------------------------------
+type TingkatFragmen = [string, string, string, string];
+const FRAGMEN_DESKRIPSI: Record<string, TingkatFragmen> = {
+  "projek:kreativitas": ["Sangat kreatif", "Kreatif", "Cukup kreatif", "Kurang kreatif"],
+  "projek:penalaran_kritis": [
+    "memiliki penalaran kritis yang tinggi",
+    "memiliki penalaran kritis yang baik",
+    "memiliki penalaran kritis yang cukup",
+    "memiliki penalaran kritis yang kurang",
+  ],
+  "projek:kolaborasi": [
+    "sangat kompak saat membuat",
+    "kompak saat membuat",
+    "cukup kompak saat membuat",
+    "kurang kompak saat membuat",
+  ],
+  "projek:kualitas_produk": [
+    "kualitas produk yang dihasilkan sangat baik",
+    "kualitas produk yang dihasilkan baik",
+    "kualitas produk yang dihasilkan cukup baik",
+    "kualitas produk yang dihasilkan kurang baik",
+  ],
+  "senam:kekompakan": [
+    "sangat kompak dan sinkron dalam bergerak",
+    "kompak dan sinkron dalam bergerak",
+    "cukup kompak dan sinkron dalam bergerak",
+    "kurang kompak dan sinkron dalam bergerak",
+  ],
+  "senam:teknik": [
+    "sangat menguasai teknik gerakan",
+    "menguasai teknik gerakan",
+    "cukup menguasai teknik gerakan",
+    "kurang menguasai teknik gerakan",
+  ],
+  "senam:kreativitas_senam": [
+    "sangat kreatif dalam variasi gerakan dan formasi",
+    "kreatif dalam variasi gerakan dan formasi",
+    "cukup kreatif dalam variasi gerakan dan formasi",
+    "kurang kreatif dalam variasi gerakan dan formasi",
+  ],
+  "senam:kolaborasi": [
+    "sangat kolaboratif dalam kerja sama tim",
+    "kolaboratif dalam kerja sama tim",
+    "cukup kolaboratif dalam kerja sama tim",
+    "kurang kolaboratif dalam kerja sama tim",
+  ],
+};
+
+function fragmenDeskripsi(modul: Modul, kodeKategori: string, skorMax: number, namaKriteria: string): string {
+  const tingkat = skorMax >= 90 ? 0 : skorMax >= 78 ? 1 : skorMax >= 65 ? 2 : 3;
+  return FRAGMEN_DESKRIPSI[`${modul}:${kodeKategori}`]?.[tingkat] ?? namaKriteria;
+}
+
+function gabungKalimat(fragmen: string[]): string {
+  if (fragmen.length === 0) return "";
+  if (fragmen.length === 1) return fragmen[0];
+  const awal = fragmen[0].slice(0, 1).toUpperCase() + fragmen[0].slice(1);
+  return [awal, ...fragmen.slice(1, -1)].join(", ") + ", dan " + fragmen[fragmen.length - 1];
+}
 
 function hitungHasilAsesmen(modul: Modul, kelasId: number) {
   const db = getDb();
@@ -186,10 +263,11 @@ function hitungHasilAsesmen(modul: Modul, kelasId: number) {
           : null;
     }
 
-    // Deskripsi: kriteria tertinggi per kategori dari penilai lengkap.
+    // Deskripsi: kriteria tertinggi per kategori dari penilai lengkap,
+    // dirangkai menjadi satu kalimat humanis (lihat FRAGMEN_DESKRIPSI).
     let deskripsi = "Belum dinilai";
     if (lengkap.length > 0) {
-      const segmen: string[] = [];
+      const fragmen: string[] = [];
       for (const k of kats) {
         const grup = new Map<number, { nama: string; skorMin: number; skorMax: number; jumlah: number }>();
         for (const p of lengkap) {
@@ -202,9 +280,11 @@ function hitungHasilAsesmen(modul: Modul, kelasId: number) {
         const terbaik = [...grup.values()].sort(
           (a, b) => b.skorMax - a.skorMax || b.jumlah - a.jumlah || b.skorMin - a.skorMin
         )[0];
-        segmen.push(`${k.nama}: ${terbaik ? terbaik.nama : "Belum dinilai"}`);
+        fragmen.push(
+          terbaik ? fragmenDeskripsi(modul, k.kode, terbaik.skorMax, terbaik.nama) : "Belum dinilai"
+        );
       }
-      deskripsi = segmen.join("; ");
+      deskripsi = gabungKalimat(fragmen);
     }
 
     return {
@@ -348,6 +428,130 @@ sec("get", "/hasil-asesmen/export.csv", (c) => {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="hasil-asesmen-${modul}-${h.kelas.nama}-${versi}.csv"`,
+    },
+  });
+});
+
+// ---------------------------------------------------------------- ekspor Excel per jenjang
+// Satu berkas .xlsx per jenjang (Kelas 7 = Senam, Kelas 8–9 = Projek,
+// mengikuti pemetaan modul di halaman Hasil), dua sheet — Ringkas (6
+// kolom yang sama dengan versi Ringkas, satu baris per murid, semua
+// kelas di jenjang itu) dan Lengkap (satu baris per kelompok x penilai
+// x kategori, kolom yang sama dengan CSV lengkap). Nilai Akhir di
+// Ringkas bertanda * bila penilai lengkap < 4, seperti di layar.
+// Khusus admin (requireAuth), seperti semua endpoint menu ini.
+sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
+  const jenjang = c.req.query("jenjang");
+  if (jenjang !== "7" && jenjang !== "8" && jenjang !== "9") return bad(c, "jenjang harus 7, 8, atau 9");
+  const modul: Modul = jenjang === "7" ? "senam" : "projek";
+  const db = getDb();
+  const kelasList = db
+    .query("SELECT id, nama, tingkat FROM kelas WHERE tingkat = ? ORDER BY nama")
+    .all(jenjang) as { id: number; nama: string; tingkat: string }[];
+  if (!kelasList.length) return bad(c, `Tidak ada kelas di jenjang ${jenjang}`, 404);
+  const hasilList = kelasList.map((k) => ({ kelas: k, h: hitungHasilAsesmen(modul, k.id)! }));
+
+  const ringkasHeader = ["No", "Nama", "NIS", "Kelas", "Nilai Akhir", "Deskripsi"];
+  const ringkasRows: (string | number | null)[][] = [];
+  let no = 0;
+  let adaBintang = false;
+  for (const { h } of hasilList) {
+    for (const kel of h.kelompok) {
+      const bintang = kel.nilai_akhir != null && kel.jml_penilai_lengkap < 4;
+      if (bintang) adaBintang = true;
+      for (const a of kel.anggota) {
+        no += 1;
+        ringkasRows.push([
+          no,
+          a.nama,
+          a.nis,
+          h.kelas.nama,
+          kel.nilai_akhir == null ? "" : kel.nilai_akhir + (bintang ? " *" : ""),
+          kel.deskripsi,
+        ]);
+      }
+    }
+  }
+  if (adaBintang) {
+    ringkasRows.push([]);
+    ringkasRows.push([
+      "* Nilai Akhir dihitung dari penilai yang sudah lengkap (4/4 kategori); kelompok bertanda * dinilai kurang dari 4 penilai lengkap.",
+    ]);
+  }
+
+  const lengkapHeader = [
+    "Peringkat",
+    "Kelas",
+    "Kelompok",
+    modul === "projek" ? "Cabang Produk" : "Judul Penampilan",
+    ...(modul === "projek" ? ["Nama Produk"] : []),
+    "Anggota",
+    "Penilai",
+    "Kategori",
+    "Kriteria",
+    "Skor",
+    "Nilai Penilai",
+    "Nilai Akhir",
+    "Deskripsi",
+  ];
+  const anggotaCell = (kel: any) =>
+    kel.anggota.map((a: any) => `${a.nama}${a.nis ? ` (${a.nis})` : ""}`).join("; ");
+  const lengkapRows: (string | number | null)[][] = [];
+  for (const { h } of hasilList) {
+    for (const kel of h.kelompok) {
+      const dasar: (string | number | null)[] = [
+        kel.peringkat ?? "",
+        h.kelas.nama,
+        kel.nama_kelompok,
+        modul === "projek" ? kel.cabang_nama || "" : kel.judul_penampilan || "",
+      ];
+      if (modul === "projek") dasar.push(kel.nama_produk || "");
+      dasar.push(anggotaCell(kel));
+      if (!kel.penilai.length) {
+        lengkapRows.push([...dasar, "", "", "", "", "", kel.nilai_akhir ?? "", kel.deskripsi]);
+        continue;
+      }
+      for (const p of kel.penilai) {
+        for (const k of h.kategori) {
+          const e = p.nilai[k.id];
+          lengkapRows.push([
+            ...dasar,
+            `${p.kode} — ${p.nama}`,
+            k.nama,
+            e ? e.kriteria_nama : "",
+            e ? e.skor : "",
+            p.nilai_penilai ?? "",
+            kel.nilai_akhir ?? "",
+            kel.deskripsi,
+          ]);
+        }
+      }
+    }
+  }
+
+  const xlsx = buildXlsx([
+    { name: "Ringkas", headers: ringkasHeader, rows: ringkasRows, widths: [6, 28, 16, 10, 12, 70] },
+    {
+      name: "Lengkap",
+      headers: lengkapHeader,
+      rows: lengkapRows,
+      widths:
+        modul === "projek"
+          ? [10, 10, 16, 18, 18, 42, 18, 20, 20, 8, 12, 12, 70]
+          : [10, 10, 16, 22, 42, 18, 20, 20, 8, 12, 12, 70],
+    },
+  ]);
+  logAktivitas(
+    aktorAdmin(c),
+    "admin",
+    "Ekspor Excel hasil asesmen per jenjang",
+    `Kelas ${jenjang} • ${kelasList.length} kelas`,
+    clientIp(c)
+  );
+  return new Response(xlsx, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="hasil-asesmen-kelas-${jenjang}.xlsx"`,
     },
   });
 });
