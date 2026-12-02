@@ -428,6 +428,8 @@ sec("get", "/hasil-asesmen/export.csv", (c) => {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="hasil-asesmen-${modul}-${h.kelas.nama}-${versi}.csv"`,
+      // Seperti ekspor Excel: unduhan tidak boleh di-cache.
+      "Cache-Control": "no-store",
     },
   });
 });
@@ -575,6 +577,9 @@ sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="hasil-asesmen-kelas-${jenjang}.xlsx"`,
+      // Unduhan tidak boleh di-cache (browser/proxy): isinya dibuat baru
+      // tiap permintaan dan pernah tertukar dengan berkas lama (Des 2026).
+      "Cache-Control": "no-store",
     },
   });
 });

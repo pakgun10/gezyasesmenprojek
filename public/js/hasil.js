@@ -215,7 +215,7 @@
   $("btn-csv").addEventListener("click", async function () {
     if (!state.data) return;
     try {
-      var r = await fetch("/api/hasil-asesmen/export.csv?modul=" + state.modul + "&kelas_id=" + state.kelasId + "&versi=" + state.versi, { credentials: "same-origin" });
+      var r = await fetch("/api/hasil-asesmen/export.csv?modul=" + state.modul + "&kelas_id=" + state.kelasId + "&versi=" + state.versi, { credentials: "same-origin", cache: "no-store" });
       if (r.status === 401) { tampilButuhLogin(); showAlert("Sesi berakhir. Silakan login lagi lewat halaman admin."); return; }
       if (!r.ok) throw new Error("Gagal mengunduh CSV (HTTP " + r.status + ")");
       var blob = await r.blob();
@@ -232,7 +232,7 @@
     b.addEventListener("click", async function () {
       var jenjang = b.getAttribute("data-jenjang");
       try {
-        var r = await fetch("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=" + jenjang, { credentials: "same-origin" });
+        var r = await fetch("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=" + jenjang, { credentials: "same-origin", cache: "no-store" });
         if (r.status === 401) { tampilButuhLogin(); showAlert("Sesi berakhir. Silakan login lagi lewat halaman admin."); return; }
         if (!r.ok) {
           var d = {};

@@ -287,6 +287,8 @@ describe("hasil asesmen", () => {
 
     const b8 = await app.request("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=8", { headers: { cookie: admin } });
     expect(b8.status).toBe(200);
+    // Unduhan tidak boleh di-cache (pernah tertukar dengan berkas lama).
+    expect(b8.headers.get("cache-control")).toBe("no-store");
     expect(b8.headers.get("content-type")).toContain("spreadsheetml");
     expect(b8.headers.get("content-disposition")).toContain("hasil-asesmen-kelas-8.xlsx");
     const buf8 = new Uint8Array(await b8.arrayBuffer());
