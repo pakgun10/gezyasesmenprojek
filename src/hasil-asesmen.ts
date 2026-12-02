@@ -434,12 +434,26 @@ sec("get", "/hasil-asesmen/export.csv", (c) => {
 
 // ---------------------------------------------------------------- ekspor Excel per jenjang
 // Satu berkas .xlsx per jenjang (Kelas 7 = Senam, Kelas 8–9 = Projek,
-// mengikuti pemetaan modul di halaman Hasil), dua sheet — Ringkas (6
-// kolom yang sama dengan versi Ringkas, satu baris per murid, semua
-// kelas di jenjang itu) dan Lengkap (satu baris per kelompok x penilai
-// x kategori, kolom yang sama dengan CSV lengkap). Nilai Akhir di
-// Ringkas bertanda * bila penilai lengkap < 4, seperti di layar.
+// mengikuti pemetaan modul di halaman Hasil), dua sheet — Ringkas (satu
+// baris per murid, semua kelas di jenjang itu) dan Lengkap (satu baris
+// per kelompok x penilai x kategori, kolom yang sama dengan CSV
+// lengkap). Ringkas: baris diurutkan seperti Daftar Murid (GET
+// /api/murid: tingkat, kelas, nama — tingkat sama untuk satu jenjang,
+// jadi urut kelas lalu nama); Nilai Akhir angka murni tanpa *; kolom
+// Kriteria di antara Nilai Akhir dan Deskripsi (Belum Berkembang 0–69,
+// Berkembang 70–79, Cakap 80–89, Mahir 90–100, "Belum dinilai" bila
+// belum ada penilai lengkap), bertanda * bila penilai lengkap < 4.
 // Khusus admin (requireAuth), seperti semua endpoint menu ini.
+
+// Tingkat capaian dari Nilai Akhir (dipakai kolom Kriteria di sheet
+// Ringkas ekspor Excel). Batas ikut aturan Pak Gun 2026-12-02.
+function kriteriaNilai(nilaiAkhir: number | null): string {
+  if (nilaiAkhir == null) return "Belum dinilai";
+  if (nilaiAkhir < 70) return "Belum Berkembang";
+  if (nilaiAkhir < 80) return "Berkembang";
+  if (nilaiAkhir < 90) return "Cakap";
+  return "Mahir";
+}
 sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
   const jenjang = c.req.query("jenjang");
   if (jenjang !== "7" && jenjang !== "8" && jenjang !== "9") return bad(c, "jenjang harus 7, 8, atau 9");
@@ -451,31 +465,49 @@ sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
   if (!kelasList.length) return bad(c, `Tidak ada kelas di jenjang ${jenjang}`, 404);
   const hasilList = kelasList.map((k) => ({ kelas: k, h: hitungHasilAsesmen(modul, k.id)! }));
 
-  const ringkasHeader = ["No", "Nama", "NIS", "Kelas", "Nilai Akhir", "Deskripsi"];
-  const ringkasRows: (string | number | null)[][] = [];
-  let no = 0;
+  const ringkasHeader = ["No", "Nama", "NIS", "Kelas", "Nilai Akhir", "Kriteria", "Deskripsi"];
+  // Kumpulkan tanpa No, urutkan seperti Daftar Murid, baru beri nomor.
+  const ringkasData: {
+    kelas: string;
+    nama: string;
+    nis: string;
+    nilai: number | "";
+    kriteria: string;
+    deskripsi: string;
+  }[] = [];
   let adaBintang = false;
   for (const { h } of hasilList) {
     for (const kel of h.kelompok) {
       const bintang = kel.nilai_akhir != null && kel.jml_penilai_lengkap < 4;
       if (bintang) adaBintang = true;
       for (const a of kel.anggota) {
-        no += 1;
-        ringkasRows.push([
-          no,
-          a.nama,
-          a.nis,
-          h.kelas.nama,
-          kel.nilai_akhir == null ? "" : kel.nilai_akhir + (bintang ? " *" : ""),
-          kel.deskripsi,
-        ]);
+        ringkasData.push({
+          kelas: h.kelas.nama,
+          nama: a.nama,
+          nis: a.nis,
+          nilai: kel.nilai_akhir ?? "",
+          kriteria: kriteriaNilai(kel.nilai_akhir) + (bintang ? " *" : ""),
+          deskripsi: kel.deskripsi,
+        });
       }
     }
   }
+  ringkasData.sort((x, y) =>
+    x.kelas < y.kelas ? -1 : x.kelas > y.kelas ? 1 : x.nama < y.nama ? -1 : x.nama > y.nama ? 1 : 0
+  );
+  const ringkasRows: (string | number | null)[][] = ringkasData.map((r, i) => [
+    i + 1,
+    r.nama,
+    r.nis,
+    r.kelas,
+    r.nilai,
+    r.kriteria,
+    r.deskripsi,
+  ]);
   if (adaBintang) {
     ringkasRows.push([]);
     ringkasRows.push([
-      "* Nilai Akhir dihitung dari penilai yang sudah lengkap (4/4 kategori); kelompok bertanda * dinilai kurang dari 4 penilai lengkap.",
+      "* Kriteria bertanda * = kelompok dinilai oleh kurang dari 4 penilai lengkap (4/4 kategori).",
     ]);
   }
 
@@ -530,7 +562,7 @@ sec("get", "/hasil-asesmen/export-jenjang.xlsx", (c) => {
   }
 
   const xlsx = buildXlsx([
-    { name: "Ringkas", headers: ringkasHeader, rows: ringkasRows, widths: [6, 28, 16, 10, 12, 70] },
+    { name: "Ringkas", headers: ringkasHeader, rows: ringkasRows, widths: [6, 28, 16, 10, 12, 16, 70] },
     {
       name: "Lengkap",
       headers: lengkapHeader,

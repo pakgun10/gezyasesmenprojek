@@ -101,7 +101,8 @@ describe("hasil asesmen", () => {
     kp1 = await mkKel(k81, "Kelompok 1", [andi, budi]);
     kp2 = await mkKel(k81, "Kelompok 2", [citra]);
     const dedi = await mkMurid(k81, "Dedi", "0132505003");
-    kp3 = await mkKel(k81, "Kelompok 3", [dedi]);
+    const agus = await mkMurid(k81, "Agus", "0132505004");
+    kp3 = await mkKel(k81, "Kelompok 3", [dedi, agus]);
     const dewi = await mkMurid(k91, "Dewi", "0132509001");
     kp91 = await mkKel(k91, "Kelompok 1", [dewi]);
     const rs = await app.request("/api/senam/kelompok", {
@@ -278,7 +279,7 @@ describe("hasil asesmen", () => {
     expect(teks).toContain(katProjek[0].kriteria[0].nama);
   });
 
-  test("export Excel per jenjang: berkas .xlsx valid, isi terpisah per jenjang, ada penanda *", async () => {
+  test("export Excel per jenjang: berkas .xlsx valid, isi terpisah per jenjang, urut seperti Daftar Murid, ada kolom Kriteria", async () => {
     expect(kp91).toBeGreaterThan(0);
     expect((await app.request("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=8")).status).toBe(401);
     expect((await app.request("/api/hasil-asesmen/export-jenjang.xlsx?jenjang=5", { headers: { cookie: admin } })).status).toBe(400);
@@ -297,9 +298,19 @@ describe("hasil asesmen", () => {
     expect(teks8).toContain("Andi");
     expect(teks8).toContain("Dodol Nanas");
     expect(teks8).toContain("Nilai Akhir");
-    // kp1: Nilai Akhir 90 dari 2 penilai lengkap (< 4) -> "90 *".
-    expect(teks8).toContain("90 *");
-    expect(teks8).toContain("kurang dari 4 penilai lengkap");
+    expect(teks8).toContain("Kriteria");
+    // Nilai Akhir angka murni (sel <v>90</v>), tanpa *; tanda * pindah ke
+    // kolom Kriteria: kp1 nilai 90 -> "Mahir *", kp3 nilai 84 -> "Cakap *".
+    expect(teks8).toContain("<v>90</v>");
+    expect(teks8).not.toContain("90 *");
+    expect(teks8).toContain("Mahir *");
+    expect(teks8).toContain("Cakap *");
+    expect(teks8).toContain("Kriteria bertanda *");
+    // Urutan seperti Daftar Murid (kelas, nama): Agus (kp3) sebelum Andi
+    // (kp1), dan Dedi (kp3) sesudah Citra (kp2) — bukan urutan kelompok.
+    expect(teks8.indexOf("Agus")).toBeGreaterThan(-1);
+    expect(teks8.indexOf("Agus")).toBeLessThan(teks8.indexOf("Andi"));
+    expect(teks8.indexOf("Citra")).toBeLessThan(teks8.indexOf("Dedi"));
     // Tidak bocor ke jenjang lain.
     expect(teks8).not.toContain("Eka");
     expect(teks8).not.toContain("Dewi");
