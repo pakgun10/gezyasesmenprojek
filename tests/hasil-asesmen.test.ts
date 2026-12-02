@@ -333,4 +333,13 @@ describe("hasil asesmen", () => {
     expect(teks9).toContain("Belum dinilai");
     expect(teks9).not.toContain("Andi");
   });
+
+  test("unduhan hasil: fetch memakai cache-buster + no-store", async () => {
+    const js = await Bun.file(new URL("../public/js/hasil.js", import.meta.url)).text();
+    // Tiap unduhan memakai URL unik (&_=Date.now()) agar tidak kena cache
+    // perantara (Cloudflare pernah menyajikan salinan lama, Des 2026).
+    const pemakaian = js.split('"&_=" + Date.now()').length - 1;
+    expect(pemakaian).toBe(2); // Excel per jenjang + CSV
+    expect(js).toContain('cache: "no-store"');
+  });
 });
