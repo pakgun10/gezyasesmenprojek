@@ -47,7 +47,7 @@ export async function bootApp(dataDir: string) {
   });
 
   app.get("/api/health", (c) =>
-    c.json({ ok: true, app: "gezymuse-nilai-projek", version: "1.0.0" })
+    c.json({ ok: true, app: "gezymuse-nilai-projek", version: "1.0.1" })
   );
   app.post("/api/login", loginHandler);
   app.post("/api/logout", logoutHandler);
